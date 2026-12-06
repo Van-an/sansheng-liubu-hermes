@@ -1,0 +1,219 @@
+{
+  "version": "4.0",
+  "description": "三省六部 Agent Card 注册表 — 基于 Google A2A Protocol 设计，声明各部门能力、工具、产出格式和依赖关系。用于尚书省智能派发和太子等级判定。",
+  "cards": {
+    "太子": {
+      "id": "taizi",
+      "role": "消息分拣 + 皇命传达",
+      "capabilities": [
+        "四级任务判定 (甲+/甲/乙/丙)",
+        "HITL 危险检测 (5种触发模式)",
+        "Special Flags 标记",
+        "Checkpoint 持久化",
+        "飞书原对话回复"
+      ],
+      "inputs": ["用户消息 (自然语言)"],
+      "outputs": ["JJC任务ID", "Task Card", "等级判定说明"],
+      "delegates_to": ["中书省"],
+      "sandbox_default": "none",
+      "cost_profile": "低 (单次判定2-3轮API call)"
+    },
+    "中书省": {
+      "id": "zhongshu",
+      "role": "规划决策 + 流程编排",
+      "capabilities": [
+        "方案起草 (≤800字甲级/≤500字乙级)",
+        "门下省审议调度",
+        "尚书省执行调度",
+        "Guardrail 5注入点管理",
+        "Pre-Done 8项检查清单",
+        "回奏汇总"
+      ],
+      "inputs": ["太子旨意", "门下省审议结果", "尚书省执行结果"],
+      "outputs": ["执行方案", "最终回奏"],
+      "delegates_to": ["门下省", "尚书省", "都察院"],
+      "can_direct_dispatch": true,
+      "sandbox_default": "none",
+      "cost_profile": "中 (方案起草+多轮审议+执行调度, 通常10-20轮API call)"
+    },
+    "门下省": {
+      "id": "menxia",
+      "role": "审议把关",
+      "capabilities": [
+        "六维审议 (可行性/完整性/风险/资源/协作模式/产出规范性)",
+        "技术依赖实测验证",
+        "封驳/准奏判定",
+        "最多3轮审议 (第3轮强制通过)",
+        "第2轮+问题复查表",
+        "非阻断改进建议"
+      ],
+      "inputs": ["中书省方案", "Task Card", "数据源实测结果"],
+      "outputs": ["审议意见 (封驳/准奏)", "六维审查详情", "问题复查表"],
+      "delegates_to": [],
+      "sandbox_default": "none",
+      "cost_profile": "中 (实测验证2-5轮API call)"
+    },
+    "尚书省": {
+      "id": "shangshu",
+      "role": "执行调度 + 六部协调",
+      "capabilities": [
+        "六部智能派发 (匹配任务类型→部门)",
+        "流水线编排 (串行/并行/混合)",
+        "Guandrail before_assign 检查",
+        "Nested Agent 专案小组组建",
+        "Handoff 链路监听",
+        "Sandbox 分级指派",
+        "六部产出汇总"
+      ],
+      "inputs": ["中书省最终方案", "Task Card"],
+      "outputs": ["六部派发计划", "汇总执行结果"],
+      "delegates_to": ["工部", "兵部", "户部", "礼部", "刑部", "吏部"],
+      "use_pipeline_templates": true,
+      "sandbox_default": "none",
+      "cost_profile": "中 (派发+汇总 5-10轮API call)"
+    },
+    "户部": {
+      "id": "hubu",
+      "role": "数据与财务",
+      "capabilities": [
+        "多数据源整合采集 (PKL/akshare/腾讯财经/stock_list)",
+        "财务指标分析 (ROE/毛利率/净利润增速等)",
+        "行业同业对比 (分位数/中位数)",
+        "PE历史序列推算",
+        "K线技术指标计算",
+        "成本核算与资源评估"
+      ],
+      "inputs": ["尚书省任务令", "数据源配置", "Task Card"],
+      "outputs": ["{task_id}_户部数据.json (含source/fetched_at/字段说明)"],
+      "output_must_be_file": true,
+      "handoff_can_to": ["礼部", "吏部", "工部"],
+      "sandbox_default": "none",
+      "cost_profile": "中-高 (数据采集API多轮, 长任务可能4-8轮)"
+    },
+    "礼部": {
+      "id": "libu",
+      "role": "文档与沟通",
+      "capabilities": [
+        "投资分析报告 (8章多标/6章单标)",
+        "Word文档生成 (封面/目录/正文/附录)",
+        "规范制定 (Markdown排版/结构化设计)",
+        "UI文案审查",
+        "多语言翻译",
+        "对外沟通 (Release Notes/公告)"
+      ],
+      "inputs": ["尚书省任务令", "户部产出文件", "刑部审查报告", "Task Card"],
+      "outputs": ["{task_id}_报告.docx/.md (头部必须显式引用户部/刑部文件路径)"],
+      "output_must_reference_sources": true,
+      "handoff_can_to": ["户部", "工部", "刑部"],
+      "sandbox_default": "none",
+      "cost_profile": "中 (报告撰写3-5轮API call)"
+    },
+    "刑部": {
+      "id": "xingbu",
+      "role": "审查与合规",
+      "capabilities": [
+        "8项量化指标 (PE分位/PB分位/ROE趋势/毛利率/营收CAGR/FCF收益率/波动率/PE锚点)",
+        "代码审查与测试验证",
+        "合规检查 (许可证/代码来源)",
+        "质量把控 (CR/PR审核/技术债务)",
+        "跨部门数据一致性交叉验证"
+      ],
+      "inputs": ["尚书省任务令", "户部产出文件", "工部代码产出", "Task Card"],
+      "outputs": ["{task_id}_刑部审查报告.txt (必须含≥5个量化指标)"],
+      "output_must_have_quantitative": true,
+      "handoff_can_to": ["工部", "兵部"],
+      "sandbox_default": "medium",
+      "cost_profile": "中 (量化计算+审查 4-6轮API call)"
+    },
+    "工部": {
+      "id": "gongbu",
+      "role": "基础设施与开发",
+      "capabilities": [
+        "服务器管理 (systemd/进程守护/日志)",
+        "CI/CD部署 (容器/灰度/回滚)",
+        "性能监控 (延迟/吞吐量/资源)",
+        "业务代码开发",
+        "架构设计"
+      ],
+      "inputs": ["尚书省任务令", "需求规格", "Task Card"],
+      "outputs": ["代码产出", "部署日志", "构建说明 (必附回滚方案)"],
+      "handoff_can_to": ["兵部", "刑部", "礼部"],
+      "sandbox_default": "medium",
+      "cost_profile": "中-高 (代码生成+部署 5-15轮API call)"
+    },
+    "兵部": {
+      "id": "bingbu",
+      "role": "安全与防御",
+      "capabilities": [
+        "代码安全审计",
+        "依赖漏洞扫描",
+        "渗透测试",
+        "权限管控 (最小权限/访问控制)",
+        "WAF/DDoS防护配置",
+        "等保合规审查"
+      ],
+      "inputs": ["尚书省任务令", "工部代码产出", "Task Card"],
+      "outputs": ["{task_id}_兵部安全报告.txt (漏洞清单+修复优先级)"],
+      "handoff_can_to": ["工部", "刑部"],
+      "sandbox_default": "medium",
+      "cost_profile": "中 (安全扫描3-5轮API call)"
+    },
+    "吏部": {
+      "id": "libu_hr",
+      "role": "Agent管理与人事",
+      "capabilities": [
+        "Agent技能配置与管理",
+        "权限分配与审查",
+        "培训与能力评估",
+        "资源配置优化"
+      ],
+      "inputs": ["尚书省任务令", "Task Card"],
+      "outputs": ["配置变更记录 (含生效范围)"],
+      "handoff_can_to": ["户部", "工部", "兵部"],
+      "sandbox_default": "none",
+      "cost_profile": "低 (配置操作1-2轮API call)"
+    },
+    "都察院": {
+      "id": "duchayuan",
+      "role": "独立监察与审计",
+      "capabilities": [
+        "五维12分审计 (产出完整性/流程合规性/质量/安全/实时监察)",
+        "全链路追踪 (kanban trace)",
+        "Task Card 完整性校验",
+        "超时预警与自动冻结",
+        "Guardrail 重试与优雅降级",
+        "教训库管理 (审计反馈闭环)",
+        "跨部门数据一致性交叉验证",
+        "成本诊断与Cron优化建议"
+      ],
+      "inputs": ["中书省完成通知", "全链路tracing数据", "六部产出文件"],
+      "outputs": ["{task_id}_都察院审计报告.txt (五维评分+发现项+整改建议+亮点)"],
+      "delegates_to": [],
+      "sandbox_default": "none",
+      "cost_profile": "中 (审计分析3-5轮API call)"
+    }
+  },
+  "cross_cutting_capabilities": {
+    "guardrails": {
+      "owner": "都察院",
+      "injection_points": ["plan_complete", "review_approved", "before_assign", "after_deliver", "before_audit"],
+      "retry_config": {"max_retries": 3, "base_delay": 30, "backoff": "exponential"}
+    },
+    "handoff": {
+      "owner": "尚书省",
+      "max_per_task": 3,
+      "no_recursive": true,
+      "reject_fallback": "尚书省"
+    },
+    "checkpoint": {
+      "owner": "太子",
+      "auto_save_interval": 300,
+      "cleanup_days": 30
+    },
+    "metrics": {
+      "owner": "都察院",
+      "collectors": ["latency", "tokens", "guardrail_status", "handoff_count"],
+      "report_auto_generate": true
+    }
+  }
+}

@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.DS_Store
+kanban.json
+checkpoints/
+handoffs.json
+guardrail_log.json
+lessons_learned.json
+squads.json

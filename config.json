@@ -1,0 +1,175 @@
+{
+  "version": "4.0",
+  "phase": "Phase 4.0 — 结构化可观测性 + 声明式流水线模板 + Agent能力注册表 + 跨任务知识网络",
+  "framework_name": "三省六部 · Hermes Agent治理框架",
+  "description": "v4.0: 吸收 LangGraph(StateGraph/Checkpoint)、OpenAI Agents SDK(Handoff/Tracing)、CrewAI(Flows API/声明式流水线)、Google A2A(Agent Card/能力发现)、Anthropic(极简/tool-use-first) 精华。新增: metrics.py(结构化可观测性)、pipelines.py(6个内置流水线模板)、agent_cards.json(11张Agent能力卡)、增强 lessons_learned + pipeline模板联动。",
+  "task_levels": ["甲+", "甲", "乙", "丙"],
+  "default_level": "丙",
+  "special_flags": {
+    "require-approval": "强制触发 Human-in-the-Loop",
+    "complex": "尚书省可组建专案小组",
+    "sandbox": "强制执行沙箱隔离",
+    "urgent": "超时阈值减半，跳过非关键 guardrail",
+    "dry-run": "规划走完但不执行，用于方案验证"
+  },
+  "timeout": {
+    "Drafting": 1800,
+    "Reviewing": 900,
+    "Assigning": 600,
+    "Executing": 7200,
+    "Auditing": 3600,
+    "HITL_Waiting": 1800,
+    "total_sla": 14400,
+    "urgent_multiplier": 0.5
+  },
+  "hitl": {
+    "enabled": true,
+    "approval_timeout": 1800,
+    "auto_reject_on_timeout": true,
+    "triggers": {
+      "dangerous_commands": true,
+      "large_cost": false,
+      "external_changes": true,
+      "require_flag": true
+    }
+  },
+  "guardrail": {
+    "enabled": true,
+    "bypass_allowed": true,
+    "injection_points": {
+      "plan_complete": {"description": "中书省方案完整性", "fail_action": "退回中书省重写"},
+      "review_approved": {"description": "门下省审议覆盖度", "fail_action": "退回门下省补审"},
+      "before_assign": {"description": "尚书省协作模式合理性", "fail_action": "退回尚书省重派"},
+      "after_deliver": {"description": "六部产出物存在性", "fail_action": "退回对应部门返工"},
+      "before_audit": {"description": "都察院审计前检查", "fail_action": "标记缺失项"}
+    },
+    "log": "~/.hermes/sansheng/guardrail_log.json"
+  },
+  "sandbox": {
+    "enabled": true,
+    "levels": {
+      "low": {"backend": "direct", "description": "无隔离，直接执行"},
+      "medium": {"backend": "subprocess", "description": "subprocess + timeout + 资源限制"},
+      "high": {"backend": "docker|temp_dir", "description": "Docker 容器或临时目录隔离"}
+    },
+    "default_timeouts": {"low": 300, "medium": 600, "high": 900},
+    "log": "~/.hermes/sansheng/sandbox_log.json",
+    "sandbox_dir": "~/.hermes/sansheng/sandbox"
+  },
+  "handoff": {
+    "enabled": true,
+    "max_per_task": 3,
+    "reject_fallback": "尚书省",
+    "log": "~/.hermes/sansheng/handoffs.json",
+    "allowed_channels": {
+      "工部": ["兵部", "刑部", "礼部"],
+      "兵部": ["工部", "刑部"],
+      "刑部": ["工部", "兵部"],
+      "户部": ["礼部", "吏部", "工部"],
+      "礼部": ["户部", "工部", "刑部"],
+      "吏部": ["户部", "工部", "兵部"]
+    }
+  },
+  "nested_agent": {
+    "enabled": true,
+    "trigger": "complex flag 或 3+ 部门协作",
+    "log": "~/.hermes/sansheng/squads.json",
+    "max_active_squads": 3
+  },
+  "checkpoint": {
+    "enabled": true,
+    "auto_save_interval": 300,
+    "cleanup_days": 30,
+    "dir": "~/.hermes/sansheng/checkpoints"
+  },
+  "task_card": {
+    "enabled": true,
+    "dir": "~/.hermes/sansheng/cards",
+    "default_ttl": 14400,
+    "required_signers": {
+      "甲+": ["中书省", "门下省", "皇上(HITL)"],
+      "甲": ["中书省", "门下省"],
+      "乙": ["中书省"],
+      "丙": []
+    }
+  },
+  "max_review_rounds": 3,
+  "max_handoff_count": 3,
+  "departments": {
+    "libu_hr": { "name": "吏部", "head": "吏部尚书", "order": 1, "sandbox_default": "none" },
+    "hubu": { "name": "户部", "head": "户部尚书", "order": 2, "sandbox_default": "none" },
+    "libu": { "name": "礼部", "head": "礼部尚书", "order": 3, "sandbox_default": "none" },
+    "bingbu": { "name": "兵部", "head": "兵部尚书", "order": 4, "sandbox_default": "medium" },
+    "xingbu": { "name": "刑部", "head": "刑部尚书", "order": 5, "sandbox_default": "medium" },
+    "gongbu": { "name": "工部", "head": "工部尚书", "order": 6, "sandbox_default": "medium" }
+  },
+  "agencies": {
+    "duchayuan": { "name": "都察院", "head": "左都御史", "role": "实时监察 + 事后审计 + Guardrail/Handoff/Squad 监控 + 教训库管理" }
+  },
+  "v3_3_new": {
+    "real_time_monitor": {
+      "enabled": true,
+      "script": "~/.hermes/sansheng/scripts/duchayuan_monitor.py",
+      "cron_job_id": "8d2aeab31773",
+      "interval": "5 minutes",
+      "checks": ["状态跳步", "签署缺失", "超时冻结", "Handoff超限", "Checkpoint缺失"],
+      "auto_freeze": true
+    },
+    "retry_and_degraded": {
+      "enabled": true,
+      "max_retries": 3,
+      "delay_base": 30,
+      "soft_failure_keywords": ["timeout", "超时", "connection", "rate limit"],
+      "hard_failure_keywords": ["permission", "token", "not found", "unauthorized"]
+    },
+    "lessons_db": {
+      "enabled": true,
+      "file": "~/.hermes/sansheng/lessons_learned.json",
+      "integration": ["plan_complete guardrail", "review_approved guardrail"],
+      "lesson_count": 8
+    }
+  },
+  "v4_0_new": {
+    "metrics": {
+      "enabled": true,
+      "script": "~/.hermes/sansheng/scripts/metrics.py",
+      "collectors": ["latency_seconds", "tokens_in", "tokens_out", "guardrail_status", "handoff_count", "error_count"],
+      "auto_report": true,
+      "report_on_task_complete": true
+    },
+    "pipelines": {
+      "enabled": true,
+      "script": "~/.hermes/sansheng/scripts/pipelines.py",
+      "builtin_templates": ["stock-analysis", "code-review", "deployment", "data-report", "system-audit", "daily-signal"],
+      "auto_apply_hint": "中书省起草方案时，pipelines.py list 展示可用模板，pipelines.py apply 生成派发计划",
+      "custom_templates_file": "~/.hermes/sansheng/pipelines.json"
+    },
+    "agent_cards": {
+      "enabled": true,
+      "file": "~/.hermes/sansheng/agent_cards.json",
+      "cards_count": 11,
+      "usage": [
+        "尚书省派发时参考 agent_cards.json 匹配部门能力",
+        "太子判定等级时参考 cost_profile 估算资源",
+        "门下省审议时参考 capabilities 检查方案可行性",
+        "中书省起草方案时用 agent_cards 确认依赖关系"
+      ]
+    },
+    "pipeline_templates": {
+      "description": "中书省起草时自动匹配流水线模板",
+      "matching_rules": [
+        "含'分析/研报/估值/选股'关键词 → stock-analysis",
+        "含'审查/code review/PR/代码质量'关键词 → code-review",
+        "含'部署/上线/发布/production'关键词 → deployment (建议升级甲+)",
+        "含'数据/报表/chart'关键词 → data-report",
+        "含'审计/安全/合规'关键词 → system-audit",
+        "含'日更/信号/每日'关键词 → daily-signal"
+      ]
+    }
+  },
+  "states": [
+    "Created", "Drafting", "Reviewing", "Approved",
+    "Rejected", "Assigning", "Executing", "HITL_Waiting",
+    "Auditing", "Done", "Frozen", "Cancelled", "Archived", "Resuming"
+  ]
+}
